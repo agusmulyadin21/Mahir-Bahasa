@@ -19038,5 +19038,96 @@ input[data-key]:focus { border-color: var(--c-blue) !important; box-shadow: 0 0 
 })();
 
 </script>
+<style id="mb-role-ui-css">
+/* Tampilan siswa: sembunyikan semua tombol/menu pengelolaan */
+body.mb-siswa #bd-slide-kelola,      /* tombol "Kelola" pada slide materi */
+body.mb-siswa #bd-soal,              /* tombol "Lihat Bank Soal" */
+body.mb-siswa #ml-edit,              /* tombol "Edit Materi" pada Materi Lengkap */
+body.mb-siswa #ml-editor-wrap,       /* editor materi lengkap */
+body.mb-siswa #tka-kelola-link,      /* "Kelola Wacana & Soal Simulasi TKA" */
+body.mb-siswa #lb-clear,             /* "Hapus Semua" skor */
+body.mb-siswa #bd-ppt-container,     /* generator prompt PPT */
+body.mb-siswa #sidebar [data-route="kelola"],
+body.mb-siswa #sidebar [data-route="banksoal"],
+body.mb-siswa #sidebar [data-route="rekap"] { display:none !important; }
+</style>
+
+<script id="mb-role-ui-patch">
+(function () {
+  'use strict';
+  var BLOCKED = ['kelola', 'banksoal', 'rekap'];
+
+  function isSiswa() {
+    return !!(window.AuthManager && AuthManager.session && AuthManager.session.role === 'siswa');
+  }
+  // "Kelas VIII-A" -> 'viii'. VIII harus dicek sebelum VII.
+  function tingkat() {
+    var k = (window.AuthManager && AuthManager.session && AuthManager.session.kelas) || '';
+    if (/VIII/i.test(k)) return 'viii';
+    if (/VII/i.test(k)) return 'vii';
+    if (/IX/i.test(k)) return 'ix';
+    return null;
+  }
+
+  function apply() {
+    document.body.classList.toggle('mb-siswa', isSiswa());
+    if (!isSiswa()) return;
+    var m = document.getElementById('main-area'); if (!m) return;
+    var t = tingkat();
+
+    // Label judul "Buat Materi Presentasi (PPT)" (isinya sudah disembunyikan lewat CSS)
+    m.querySelectorAll('.section-label').forEach(function (el) {
+      if (/Buat Materi Presentasi/.test(el.textContent)) el.style.display = 'none';
+    });
+    // Pengaturan: nama guru tidak perlu muncul untuk siswa
+    var g = m.querySelector('#set-guru');
+    if (g && g.closest('.set-row')) g.closest('.set-row').style.display = 'none';
+
+    if (!t) return;
+
+    // Pilih Gim: hanya kelas siswa
+    m.querySelectorAll('.gp-kelas').forEach(function (b) {
+      if (b.dataset.kelas !== t) b.style.display = 'none';
+    });
+    // Asesmen Sumatif (STS/SAS/ASAJ): hanya kelas siswa
+    m.querySelectorAll('[data-start-sumatif]').forEach(function (b) {
+      var p = window.SUMATIF_PACKAGES && SUMATIF_PACKAGES[b.dataset.startSumatif];
+      if (p && p.kelasOnly && p.kelasOnly !== t) {
+        var c = b.closest('.tka-pkg-card'); if (c) c.style.display = 'none';
+      }
+    });
+    // Ujian Ketuntasan Per Bab: hanya kelas siswa
+    m.querySelectorAll('[data-ujian-bab]').forEach(function (b) {
+      if (b.dataset.ujianBab.split(':')[0] !== t) {
+        var c = b.closest('.tka-pkg-card'); if (c) c.style.display = 'none';
+      }
+    });
+  }
+
+  // Pilih Gim: otomatis memakai kelas siswa
+  var origGamePick = Screens.gamePick;
+  Screens.gamePick = function (p) {
+    if (isSiswa() && tingkat() && App._lastKelas !== tingkat()) {
+      App._lastKelas = tingkat();
+      App._lastBab = 'bab1';
+    }
+    return origGamePick.call(Screens, p);
+  };
+
+  // Penjaga rute: siswa tidak bisa membuka Kelola / Bank Soal / Rekap
+  var prevNav = App.navigate.bind(App);
+  App.navigate = function (route, params) {
+    if (isSiswa() && BLOCKED.indexOf(route) >= 0) {
+      App.toast('🔒 Menu ini hanya untuk Guru.');
+      return prevNav('dashboard');
+    }
+    return prevNav(route, params);
+  };
+
+  new MutationObserver(apply).observe(document.getElementById('main-area'), { childList: true, subtree: true });
+  setInterval(apply, 700);   // menangkap perubahan saat login/logout
+  apply();
+})();
+</script>
 </body>
 </html>
