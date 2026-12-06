@@ -19129,5 +19129,157 @@ body.mb-siswa #sidebar [data-route="rekap"] { display:none !important; }
   apply();
 })();
 </script>
+  <script id="mb-fix-tka-skor-server">
+(function () {
+  'use strict';
+
+  var LS_REPORTS = 'mb_collective_exam_reports_v1';
+  var LS_LEADERBOARD = 'mb_leaderboard';
+
+  // 1. Perbaikan Cloud Relay (Kompresi payload agar tidak ditolak server ntfy.sh)
+  if (window.ExamRealtimeCenter) {
+    var ERC = window.ExamRealtimeCenter;
+
+    ERC.publishToCloudRelay = function (rep) {
+      if (!rep || !rep.id) return;
+      var topic = this.getTopicName();
+      // Buang detailItems saat dikirim ke relay agar ukuran payload kecil (< 1KB) dan tidak ditolak server
+      var slimRep = Object.assign({}, rep, { detailItems: [] });
+      var payloadStr = JSON.stringify(slimRep);
+
+      var sendAttempt = function (attempt) {
+        fetch('https://ntfy.sh/' + topic, {
+          method: 'POST',
+          headers: {
+            'Title': 'Hasil Ujian: ' + (rep.siswaNama || 'Siswa'),
+            'Tags': 'mortar_board'
+          },
+          body: payloadStr
+        }).then(function (res) {
+          if (!res.ok && attempt < 2) {
+            setTimeout(function () { sendAttempt(attempt + 1); }, 2000);
+          }
+        }).catch(function () {
+          if (attempt < 2) {
+            setTimeout(function () { sendAttempt(attempt + 1); }, 2500);
+          }
+        });
+      };
+
+      sendAttempt(1);
+    };
+
+    // Perluas rentang penarikan data server dari 1 jam menjadi 12 jam
+    var origConnect = ERC.connectCloudRelay;
+    ERC.connectCloudRelay = function () {
+      if (this.sse) {
+        try { this.sse.close(); } catch (e) {}
+        this.sse = null;
+      }
+      this.sseConnected = false;
+      if (typeof EventSource === 'undefined' || !navigator.onLine) return;
+
+      var self = this;
+      var topic = this.getTopicName();
+      try {
+        var es = new EventSource('https://ntfy.sh/' + topic + '/sse?since=12h');
+        es.onopen = function () {
+          self.sseConnected = true;
+          var pill = document.getElementById('rk-conn-pill');
+          if (pill) {
+            pill.className = 'rk-live-pill';
+            pill.innerHTML = '<span class="rk-pulse"></span> Live Sync Aktif (Ruang: ' + self.getRoomCode() + ')';
+          }
+        };
+        es.onmessage = function (ev) {
+          try {
+            var outer = JSON.parse(ev.data);
+            if (outer && outer.event === 'message' && outer.message) {
+              var report = JSON.parse(outer.message);
+              if (report && report.id && report.siswaNama) {
+                self.ingestIncomingReport(report, 'cloud-sync');
+                syncTkaReportsToLeaderboard();
+              }
+            }
+          } catch (err) {}
+        };
+        es.onerror = function () {
+          self.sseConnected = false;
+          var pill = document.getElementById('rk-conn-pill');
+          if (pill) {
+            pill.className = 'rk-live-pill offline';
+            pill.innerHTML = '🟡 Mode Lokal Offline (Ruang: ' + self.getRoomCode() + ')';
+          }
+        };
+        this.sse = es;
+      } catch (e) {
+        this.sseConnected = false;
+      }
+    };
+
+    // Hubungkan ulang dengan konfigurasi baru
+    ERC.connectCloudRelay();
+  }
+
+  // 2. Sinkronisasi otomatis laporan Simulasi TKA ke Daftar Skor (Leaderboard)
+  function syncTkaReportsToLeaderboard() {
+    if (!window.App || !App.state) return;
+    var reports = [];
+    var lb = [];
+    try { reports = JSON.parse(localStorage.getItem(LS_REPORTS) || '[]'); } catch (e) {}
+    try { lb = JSON.parse(localStorage.getItem(LS_LEADERBOARD) || '[]'); } catch (e) {}
+    if (!Array.isArray(reports)) reports = [];
+    if (!Array.isArray(lb)) lb = [];
+
+    var existingIds = new Set(lb.map(function (item) { return item._repId; }).filter(Boolean));
+    var added = false;
+
+    reports.forEach(function (r) {
+      var isTka = r.jenisKey === 'tka' || /tka/i.test((r.jenisUjian || '') + ' ' + (r.kategori || ''));
+      if (!isTka || existingIds.has(r.id)) return;
+
+      // Hindari duplikasi jika TKA.finishExam sudah sempat menyimpan entry tanpa _repId
+      var sudahAda = lb.some(function (x) {
+        return x.game === 'Simulasi TKA' &&
+               x.player === r.siswaNama &&
+               x.bab === r.paketLabel &&
+               Number(x.score) === Number(r.score);
+      });
+      if (sudahAda) return;
+
+      lb.push({
+        _repId: r.id,
+        player: r.siswaNama || 'Siswa',
+        kelas: r.kelas || '',
+        game: 'Simulasi TKA',
+        bab: r.paketLabel || 'Paket TKA',
+        score: typeof r.score === 'number' ? r.score : Math.round((r.nilai || 0) * 10),
+        nilaiAsli: r.nilai,
+        date: r.waktuStr || new Date().toLocaleDateString('id-ID')
+      });
+      existingIds.add(r.id);
+      added = true;
+    });
+
+    if (added) {
+      lb.sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
+      lb = lb.slice(0, 150);
+      App.state.leaderboard = lb;
+      try { localStorage.setItem(LS_LEADERBOARD, JSON.stringify(lb)); } catch (e) {}
+    }
+  }
+
+  // Jalankan sinkronisasi saat halaman dimuat dan setiap kali menu Skor dibuka
+  syncTkaReportsToLeaderboard();
+
+  if (window.Screens && typeof Screens.leaderboard === 'function') {
+    var origLeaderboard = Screens.leaderboard;
+    Screens.leaderboard = function () {
+      syncTkaReportsToLeaderboard();
+      return origLeaderboard.apply(this, arguments);
+    };
+  }
+})();
+</script>
 </body>
 </html>
