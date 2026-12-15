@@ -1,5 +1,5 @@
 // Service worker Mahir Bahasa — jaringan dulu untuk halaman, cache sebagai cadangan offline.
-const CACHE = 'mahir-bahasa-2026.12.14.1';
+const CACHE = 'mahir-bahasa-2026.12.15.1';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
