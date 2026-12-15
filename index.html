@@ -2,7 +2,16 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="app-build" content="2026.12.14.1">
+<meta name="theme-color" content="#0B5FFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mahir Bahasa">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Mahir Bahasa — Game Interaktif Bahasa Indonesia SMP</title>
 <style>
   :root {
@@ -5385,7 +5394,7 @@ var Screens = {
     const topScore = App.state.leaderboard[0];
 
     App.els.main.innerHTML = `
-      <h2 class="page-title">Selamat Datang, ${App.state.guru.split(" ")[0]} \u{1F44B}</h2>
+      <h2 class="page-title">Selamat Datang, ${(window.AuthManager && AuthManager.session && AuthManager.session.role==='siswa') ? AuthManager.session.name.split(" ")[0] : App.state.guru.split(" ")[0].replace(/,$/,"")} \u{1F44B}</h2>
       <p class="page-sub">Media pembelajaran interaktif Bahasa Indonesia SMP \u00B7 Kelas VII, VIII & IX</p>
 
       <div class="grid-cards">
@@ -5409,9 +5418,9 @@ var Screens = {
 
       <div class="section-label">\u{1F4DA} Pilih Kelas</div>
       <div class="class-grid">
-        ${this.renderClassCard("vii","VII","var(--c-blue)","6 bab tersedia")}
-        ${this.renderClassCard("viii","VIII","var(--c-green)","6 bab tersedia")}
-        ${this.renderClassCard("ix","IX","var(--c-orange)","4 bab tersedia")}
+        ${this.renderClassCard("vii","VII","var(--c-blue)",Object.keys(QUESTION_BANK.vii.bab).length+" bab tersedia")}
+        ${this.renderClassCard("viii","VIII","var(--c-green)",Object.keys(QUESTION_BANK.viii.bab).length+" bab tersedia")}
+        ${this.renderClassCard("ix","IX","var(--c-orange)",Object.keys(QUESTION_BANK.ix.bab).length+" bab tersedia")}
       </div>
 
       <div class="section-label">\u{1F3AE} Mainkan Gim</div>
@@ -15566,6 +15575,7 @@ input[data-key]:focus { border-color: var(--c-blue) !important; box-shadow: 0 0 
   if (window.App) {
     App.saveScore = function(entry) {
       if (!entry || typeof entry.score !== 'number' || isNaN(entry.score)) return;
+      try { var u = window.AuthManager && AuthManager.session; if (u && u.role === 'siswa' && (!entry.player || entry.player === 'Siswa')) entry.player = u.name + ' (' + (u.kelas || '') + ')'; } catch (e) {}
       this.state.leaderboard.push(entry);
       this.state.leaderboard.sort((a, b) => b.score - a.score);
       this.state.leaderboard = this.state.leaderboard.slice(0, 100);
@@ -16226,7 +16236,7 @@ input[data-key]:focus { border-color: var(--c-blue) !important; box-shadow: 0 0 
                   <input type="password" id="mb-guru-pin" class="mb-input" placeholder="Masukkan PIN Guru" value="">
                   <button type="button" class="btn-ghost" id="mb-toggle-pin" style="padding:0 14px;" title="Lihat/Sembunyikan PIN">👁️</button>
                 </div>
-                <div class="mb-hint">PIN standar awal adalah <b>1234</b> (dapat diubah oleh Guru di halaman Rekap Ujian).</div>
+                <div class="mb-hint">Khusus guru. PIN dapat diubah di Rekap Ujian → Pengaturan.</div>
               </div>
               <div class="mb-field">
                 <label for="mb-guru-room">Kode Ruang Kelas (Real-Time Sync)</label>
@@ -16343,7 +16353,7 @@ input[data-key]:focus { border-color: var(--c-blue) !important; box-shadow: 0 0 
           overlay.remove();
           if (window.App) {
             App.sound('victory');
-            App.toast('👨‍🏫 Selamat datang, ' + name + '!');
+            App.toast(pin === '1234' ? '⚠️ PIN Guru masih bawaan. Segera ganti di Rekap Ujian → Pengaturan.' : '👨‍🏫 Selamat datang, ' + name + '!');
           }
           this.applySessionToUI();
         }
@@ -18907,7 +18917,8 @@ input[data-key]:focus { border-color: var(--c-blue) !important; box-shadow: 0 0 
     if (!guru) return c.on ? '<div class="mb-ifpbox"><b>🖥️ Mode IFP aktif</b> — ' + c.sec + ' detik per soal. Soal berpindah otomatis saat waktu habis dan tidak dapat kembali.</div>' : '';
     return '<div class="mb-ifpbox"><label style="display:flex;align-items:center;gap:8px;font-weight:800;cursor:pointer"><input type="checkbox" id="ifp-on" ' + (c.on ? 'checked' : '') + ' style="width:20px;height:20px"> 🖥️ Mode IFP (layar interaktif) — pindah soal otomatis</label>' +
       '<div style="margin-top:6px;font-size:13px">Waktu dasar per soal: <select id="ifp-sec">' + [30, 45, 60, 75, 90, 120, 150, 180].map(function (s) { return '<option value="' + s + '"' + (c.sec === s ? ' selected' : '') + '>' + s + ' detik</option>'; }).join('') + '</select> ' +
-      '<small style="color:var(--text-soft)">(uraian ×3, PG kompleks ×1,5, benar/salah ×0,7, soal bergambar/berstimulus ×1,5)</small></div></div>';
+      '<small style="color:var(--text-soft)">(uraian ×3, PG kompleks ×1,5, benar/salah ×0,7, soal bergambar/berstimulus ×1,5)</small></div>' +
+      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;cursor:pointer"><input type="checkbox" id="fs-auto" ' + (localStorage.getItem('mb_fs_auto') === '1' ? 'checked' : '') + '> ⛶ Layar penuh otomatis di perangkat ini (aktif saat layar pertama kali disentuh)</label></div>';
   }
   MB.ifpWidget = ifpWidget;
   document.addEventListener('change', function (e) {
@@ -19038,247 +19049,103 @@ input[data-key]:focus { border-color: var(--c-blue) !important; box-shadow: 0 0 
 })();
 
 </script>
-<style id="mb-role-ui-css">
-/* Tampilan siswa: sembunyikan semua tombol/menu pengelolaan */
-body.mb-siswa #bd-slide-kelola,      /* tombol "Kelola" pada slide materi */
-body.mb-siswa #bd-soal,              /* tombol "Lihat Bank Soal" */
-body.mb-siswa #ml-edit,              /* tombol "Edit Materi" pada Materi Lengkap */
-body.mb-siswa #ml-editor-wrap,       /* editor materi lengkap */
-body.mb-siswa #tka-kelola-link,      /* "Kelola Wacana & Soal Simulasi TKA" */
-body.mb-siswa #lb-clear,             /* "Hapus Semua" skor */
-body.mb-siswa #bd-ppt-container,     /* generator prompt PPT */
-body.mb-siswa #sidebar [data-route="kelola"],
-body.mb-siswa #sidebar [data-route="banksoal"],
-body.mb-siswa #sidebar [data-route="rekap"] { display:none !important; }
-</style>
+<script id="mahir-bindo-pwa">
+(function () {
+  'use strict';
+  var d = document, de = d.documentElement, KEY = 'mb_fs_auto';
+  function toast(t) { try { App.toast(t); } catch (e) { alert(t); } }
+  function inFs() { return !!(d.fullscreenElement || d.webkitFullscreenElement) || (window.matchMedia && matchMedia('(display-mode: fullscreen)').matches); }
+  function standalone() { return (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches)) || navigator.standalone === true; }
+  function enter() {
+    var f = de.requestFullscreen || de.webkitRequestFullscreen || de.msRequestFullscreen;
+    if (!f) { toast('📱 Peramban ini tidak mendukung layar penuh. Di iPhone/iPad: ketuk Bagikan → "Tambahkan ke Layar Utama", lalu buka dari ikon aplikasi.'); return; }
+    try { var r = f.call(de, { navigationUI: 'hide' }); if (r && r.catch) r.catch(function () { toast('Layar penuh ditolak peramban. Coba ketuk tombol ⛶ sekali lagi.'); }); } catch (e) { }
+  }
+  function leave() { try { (d.exitFullscreen || d.webkitExitFullscreen || d.msExitFullscreen).call(d); } catch (e) { } }
+  window.MBFullscreen = { enter: enter, leave: leave, toggle: function () { inFs() ? leave() : enter(); } };
 
+  // Tombol melayang ⛶
+  var btn = d.createElement('button');
+  btn.id = 'mb-fs-btn'; btn.type = 'button'; btn.setAttribute('aria-label', 'Layar penuh');
+  btn.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:100000;width:42px;height:42px;border-radius:50%;border:0;opacity:.7;background:rgba(15,23,42,.78);color:#fff;font-size:22px;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center';
+  function paint() { btn.textContent = inFs() ? '✕' : '⛶'; btn.title = inFs() ? 'Keluar layar penuh' : 'Layar penuh'; btn.style.display = (matchMedia('(display-mode: fullscreen)').matches) ? 'none' : 'flex'; }
+  btn.onclick = function () { window.MBFullscreen.toggle(); };
+  d.body.appendChild(btn); paint();
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (ev) { d.addEventListener(ev, paint); });
+  var st = d.createElement('style'); st.textContent = '@media print{#mb-fs-btn,#mb-install{display:none!important}}body:has(.mb-ifp) #mb-fs-btn,body:has(.mb-ifp) #mb-install{display:none!important}#mb-fs-btn:hover{opacity:1}.mb-upd{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:100001;background:#0F172A;color:#fff;padding:12px 16px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.4);display:flex;gap:12px;align-items:center;font-size:14px;max-width:92vw}.mb-upd button{border:0;border-radius:10px;padding:8px 14px;font-weight:800;cursor:pointer}.mb-upd .go{background:#FBBF24;color:#1F2937}.mb-upd .no{background:transparent;color:#CBD5E1}'; d.head.appendChild(st);
+
+  // Layar penuh otomatis (untuk IFP / kios): masuk pada sentuhan pertama dan setiap kali keluar lalu disentuh lagi
+  d.addEventListener('change', function (e) { if (e.target && e.target.id === 'fs-auto') { localStorage.setItem(KEY, e.target.checked ? '1' : '0'); toast(e.target.checked ? '⛶ Layar penuh otomatis aktif' : 'Layar penuh otomatis dimatikan'); if (e.target.checked) enter(); } });
+  d.addEventListener('pointerdown', function () { if (localStorage.getItem(KEY) === '1' && !inFs() && !standalone()) enter(); }, true);
+
+  // PWA: service worker + pemberitahuan versi baru
+  var cur = (d.querySelector('meta[name="app-build"]') || {}).content || '';
+  function banner() {
+    if (d.querySelector('.mb-upd')) return;
+    var b = d.createElement('div'); b.className = 'mb-upd';
+    b.innerHTML = '<span>🔄 Versi baru aplikasi tersedia.</span><button class="go">Muat ulang</button><button class="no">Nanti</button>';
+    b.querySelector('.go').onclick = function () { location.reload(); }; b.querySelector('.no').onclick = function () { b.remove(); };
+    d.body.appendChild(b);
+  }
+  function check() {
+    if (!/^https?:$/.test(location.protocol) || !navigator.onLine) return;
+    fetch('version.json?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.build && cur && j.build !== cur) banner();
+    }).catch(function () { });
+  }
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').then(function (reg) { reg.update && reg.update(); }).catch(function () { }); setTimeout(check, 4000); });
+    d.addEventListener('visibilitychange', function () { if (!d.hidden) check(); });
+    setInterval(check, 15 * 60 * 1000);
+  }
+  // Tombol "Pasang aplikasi" (Chrome/Edge/Android)
+  var dp = null;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); dp = e; if (!d.getElementById('mb-install')) { var i = d.createElement('button'); i.id = 'mb-install'; i.type = 'button'; i.textContent = '⬇ Pasang Aplikasi'; i.style.cssText = 'position:fixed;right:62px;bottom:14px;z-index:100000;border:0;border-radius:999px;padding:11px 16px;background:#0B5FFF;color:#fff;font-weight:800;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35)'; i.onclick = function () { dp.prompt(); dp.userChoice.finally(function () { i.remove(); dp = null; }); }; d.body.appendChild(i); } });
+  window.addEventListener('appinstalled', function () { var i = d.getElementById('mb-install'); if (i) i.remove(); toast('✅ Aplikasi terpasang'); });
+})();
+</script>
+<style id="mb-role-ui-css">
+body.mb-siswa #bd-slide-kelola, body.mb-siswa #bd-soal, body.mb-siswa #ml-edit, body.mb-siswa #ml-editor-wrap,
+body.mb-siswa #tka-kelola-link, body.mb-siswa #lb-clear, body.mb-siswa #bd-ppt-container,
+body.mb-siswa #sidebar [data-route="kelola"], body.mb-siswa #sidebar [data-route="banksoal"], body.mb-siswa #sidebar [data-route="rekap"] { display:none !important; }
+</style>
 <script id="mb-role-ui-patch">
 (function () {
   'use strict';
   var BLOCKED = ['kelola', 'banksoal', 'rekap'];
-
-  function isSiswa() {
-    return !!(window.AuthManager && AuthManager.session && AuthManager.session.role === 'siswa');
-  }
-  // "Kelas VIII-A" -> 'viii'. VIII harus dicek sebelum VII.
+  function isSiswa() { return !!(window.AuthManager && AuthManager.session && AuthManager.session.role === 'siswa'); }
   function tingkat() {
     var k = (window.AuthManager && AuthManager.session && AuthManager.session.kelas) || '';
-    if (/VIII/i.test(k)) return 'viii';
-    if (/VII/i.test(k)) return 'vii';
-    if (/IX/i.test(k)) return 'ix';
-    return null;
+    if (/VIII/i.test(k)) return 'viii'; if (/VII/i.test(k)) return 'vii'; if (/IX/i.test(k)) return 'ix'; return null;
   }
-
+  function hideCard(b) { var c = b.closest('.tka-pkg-card'); if (c) c.style.display = 'none'; }
   function apply() {
     document.body.classList.toggle('mb-siswa', isSiswa());
     if (!isSiswa()) return;
     var m = document.getElementById('main-area'); if (!m) return;
     var t = tingkat();
-
-    // Label judul "Buat Materi Presentasi (PPT)" (isinya sudah disembunyikan lewat CSS)
-    m.querySelectorAll('.section-label').forEach(function (el) {
-      if (/Buat Materi Presentasi/.test(el.textContent)) el.style.display = 'none';
-    });
-    // Pengaturan: nama guru tidak perlu muncul untuk siswa
-    var g = m.querySelector('#set-guru');
-    if (g && g.closest('.set-row')) g.closest('.set-row').style.display = 'none';
-
+    m.querySelectorAll('.section-label').forEach(function (el) { if (/Buat Materi Presentasi/.test(el.textContent)) el.style.display = 'none'; });
+    var g = m.querySelector('#set-guru'); if (g && g.closest('.set-row')) g.closest('.set-row').style.display = 'none';
     if (!t) return;
-
-    // Pilih Gim: hanya kelas siswa
-    m.querySelectorAll('.gp-kelas').forEach(function (b) {
-      if (b.dataset.kelas !== t) b.style.display = 'none';
-    });
-    // Asesmen Sumatif (STS/SAS/ASAJ): hanya kelas siswa
+    m.querySelectorAll('.gp-kelas').forEach(function (b) { if (b.dataset.kelas !== t) b.style.display = 'none'; });
     m.querySelectorAll('[data-start-sumatif]').forEach(function (b) {
       var p = window.SUMATIF_PACKAGES && SUMATIF_PACKAGES[b.dataset.startSumatif];
-      if (p && p.kelasOnly && p.kelasOnly !== t) {
-        var c = b.closest('.tka-pkg-card'); if (c) c.style.display = 'none';
-      }
+      if (p && p.kelasOnly && p.kelasOnly !== t) hideCard(b);
     });
-    // Ujian Ketuntasan Per Bab: hanya kelas siswa
-    m.querySelectorAll('[data-ujian-bab]').forEach(function (b) {
-      if (b.dataset.ujianBab.split(':')[0] !== t) {
-        var c = b.closest('.tka-pkg-card'); if (c) c.style.display = 'none';
-      }
-    });
+    m.querySelectorAll('[data-ujian-bab]').forEach(function (b) { if (b.dataset.ujianBab.split(':')[0] !== t) hideCard(b); });
   }
-
-  // Pilih Gim: otomatis memakai kelas siswa
   var origGamePick = Screens.gamePick;
   Screens.gamePick = function (p) {
-    if (isSiswa() && tingkat() && App._lastKelas !== tingkat()) {
-      App._lastKelas = tingkat();
-      App._lastBab = 'bab1';
-    }
+    if (isSiswa() && tingkat() && App._lastKelas !== tingkat()) { App._lastKelas = tingkat(); App._lastBab = 'bab1'; }
     return origGamePick.call(Screens, p);
   };
-
-  // Penjaga rute: siswa tidak bisa membuka Kelola / Bank Soal / Rekap
   var prevNav = App.navigate.bind(App);
   App.navigate = function (route, params) {
-    if (isSiswa() && BLOCKED.indexOf(route) >= 0) {
-      App.toast('🔒 Menu ini hanya untuk Guru.');
-      return prevNav('dashboard');
-    }
+    if (isSiswa() && BLOCKED.indexOf(route) >= 0) { App.toast('🔒 Menu ini hanya untuk Guru.'); return prevNav('dashboard'); }
     return prevNav(route, params);
   };
-
   new MutationObserver(apply).observe(document.getElementById('main-area'), { childList: true, subtree: true });
-  setInterval(apply, 700);   // menangkap perubahan saat login/logout
-  apply();
-})();
-</script>
-  <script id="mb-fix-tka-skor-server">
-(function () {
-  'use strict';
-
-  var LS_REPORTS = 'mb_collective_exam_reports_v1';
-  var LS_LEADERBOARD = 'mb_leaderboard';
-
-  // 1. Perbaikan Cloud Relay (Kompresi payload agar tidak ditolak server ntfy.sh)
-  if (window.ExamRealtimeCenter) {
-    var ERC = window.ExamRealtimeCenter;
-
-    ERC.publishToCloudRelay = function (rep) {
-      if (!rep || !rep.id) return;
-      var topic = this.getTopicName();
-      // Buang detailItems saat dikirim ke relay agar ukuran payload kecil (< 1KB) dan tidak ditolak server
-      var slimRep = Object.assign({}, rep, { detailItems: [] });
-      var payloadStr = JSON.stringify(slimRep);
-
-      var sendAttempt = function (attempt) {
-        fetch('https://ntfy.sh/' + topic, {
-          method: 'POST',
-          headers: {
-            'Title': 'Hasil Ujian: ' + (rep.siswaNama || 'Siswa'),
-            'Tags': 'mortar_board'
-          },
-          body: payloadStr
-        }).then(function (res) {
-          if (!res.ok && attempt < 2) {
-            setTimeout(function () { sendAttempt(attempt + 1); }, 2000);
-          }
-        }).catch(function () {
-          if (attempt < 2) {
-            setTimeout(function () { sendAttempt(attempt + 1); }, 2500);
-          }
-        });
-      };
-
-      sendAttempt(1);
-    };
-
-    // Perluas rentang penarikan data server dari 1 jam menjadi 12 jam
-    var origConnect = ERC.connectCloudRelay;
-    ERC.connectCloudRelay = function () {
-      if (this.sse) {
-        try { this.sse.close(); } catch (e) {}
-        this.sse = null;
-      }
-      this.sseConnected = false;
-      if (typeof EventSource === 'undefined' || !navigator.onLine) return;
-
-      var self = this;
-      var topic = this.getTopicName();
-      try {
-        var es = new EventSource('https://ntfy.sh/' + topic + '/sse?since=12h');
-        es.onopen = function () {
-          self.sseConnected = true;
-          var pill = document.getElementById('rk-conn-pill');
-          if (pill) {
-            pill.className = 'rk-live-pill';
-            pill.innerHTML = '<span class="rk-pulse"></span> Live Sync Aktif (Ruang: ' + self.getRoomCode() + ')';
-          }
-        };
-        es.onmessage = function (ev) {
-          try {
-            var outer = JSON.parse(ev.data);
-            if (outer && outer.event === 'message' && outer.message) {
-              var report = JSON.parse(outer.message);
-              if (report && report.id && report.siswaNama) {
-                self.ingestIncomingReport(report, 'cloud-sync');
-                syncTkaReportsToLeaderboard();
-              }
-            }
-          } catch (err) {}
-        };
-        es.onerror = function () {
-          self.sseConnected = false;
-          var pill = document.getElementById('rk-conn-pill');
-          if (pill) {
-            pill.className = 'rk-live-pill offline';
-            pill.innerHTML = '🟡 Mode Lokal Offline (Ruang: ' + self.getRoomCode() + ')';
-          }
-        };
-        this.sse = es;
-      } catch (e) {
-        this.sseConnected = false;
-      }
-    };
-
-    // Hubungkan ulang dengan konfigurasi baru
-    ERC.connectCloudRelay();
-  }
-
-  // 2. Sinkronisasi otomatis laporan Simulasi TKA ke Daftar Skor (Leaderboard)
-  function syncTkaReportsToLeaderboard() {
-    if (!window.App || !App.state) return;
-    var reports = [];
-    var lb = [];
-    try { reports = JSON.parse(localStorage.getItem(LS_REPORTS) || '[]'); } catch (e) {}
-    try { lb = JSON.parse(localStorage.getItem(LS_LEADERBOARD) || '[]'); } catch (e) {}
-    if (!Array.isArray(reports)) reports = [];
-    if (!Array.isArray(lb)) lb = [];
-
-    var existingIds = new Set(lb.map(function (item) { return item._repId; }).filter(Boolean));
-    var added = false;
-
-    reports.forEach(function (r) {
-      var isTka = r.jenisKey === 'tka' || /tka/i.test((r.jenisUjian || '') + ' ' + (r.kategori || ''));
-      if (!isTka || existingIds.has(r.id)) return;
-
-      // Hindari duplikasi jika TKA.finishExam sudah sempat menyimpan entry tanpa _repId
-      var sudahAda = lb.some(function (x) {
-        return x.game === 'Simulasi TKA' &&
-               x.player === r.siswaNama &&
-               x.bab === r.paketLabel &&
-               Number(x.score) === Number(r.score);
-      });
-      if (sudahAda) return;
-
-      lb.push({
-        _repId: r.id,
-        player: r.siswaNama || 'Siswa',
-        kelas: r.kelas || '',
-        game: 'Simulasi TKA',
-        bab: r.paketLabel || 'Paket TKA',
-        score: typeof r.score === 'number' ? r.score : Math.round((r.nilai || 0) * 10),
-        nilaiAsli: r.nilai,
-        date: r.waktuStr || new Date().toLocaleDateString('id-ID')
-      });
-      existingIds.add(r.id);
-      added = true;
-    });
-
-    if (added) {
-      lb.sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
-      lb = lb.slice(0, 150);
-      App.state.leaderboard = lb;
-      try { localStorage.setItem(LS_LEADERBOARD, JSON.stringify(lb)); } catch (e) {}
-    }
-  }
-
-  // Jalankan sinkronisasi saat halaman dimuat dan setiap kali menu Skor dibuka
-  syncTkaReportsToLeaderboard();
-
-  if (window.Screens && typeof Screens.leaderboard === 'function') {
-    var origLeaderboard = Screens.leaderboard;
-    Screens.leaderboard = function () {
-      syncTkaReportsToLeaderboard();
-      return origLeaderboard.apply(this, arguments);
-    };
-  }
+  setInterval(apply, 700); apply();
 })();
 </script>
 </body>
